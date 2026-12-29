@@ -1,4 +1,4 @@
-# SCM OpenTools v1.1
+# SCM OpenTools v1.2
 
 Free, open-source supply chain calculators designed for manufacturing, purchasing, receiving, operations, inventory and shipping professionals.
 

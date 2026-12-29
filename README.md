@@ -47,8 +47,8 @@ The smoke test verifies filter/search behavior, example results for all calculat
 1. Create a new public GitHub repository, e.g. scm-opentools.
 2. Upload the contents of this directory (including the .github folder) to the main branch. Do not upload an enclosing ZIP or parent folder.
 3. Edit project-config.js to verify the LinkedIn profile and add the repository URL, e.g. https://github.com/YOUR-USERNAME/scm-opentools.
-4. In the repository, go to Settings → Pages. Select GitHub Actions as the source.
-5. Push to main, or run the workflow manually in Actions. It runs the formula tests and deploys the static assets only after tests pass.
+4. In the repository, go to Settings → Pages. Select Deploy from a branch, main, / (root) as the source.
+5. Push to main, or run the workflow manually in Actions. GitHub Pages publishes the main branch; the separate workflow runs formula tests. Review passing tests before publishing future changes.
 6. Open the URL shown in the deployment result. Example format: https://YOUR-USERNAME.github.io/scm-opentools/
 7. Pin the repository on your GitHub profile and add the actual live URL to LinkedIn once verified.
 
@@ -64,7 +64,7 @@ Alternative: Deploy index.html, styles.css, project-config.js, calculations.js, 
 - calculations.js - pure calculation functions and safe CSV serialization
 - app.js - tool definitions, routing, forms, method explanations and export
 - tests/ - automated unit and browser smoke tests
-- .github/workflows/pages.yml - testing and GitHub Pages deployment
+- .github/workflows/pages.yml - automated calculation tests
 - LICENSE - MIT license
 
 ## Privacy and scope
@@ -76,4 +76,5 @@ No personal or company data is included except the configurable public portfolio
 Open an issue describing a generic scenario, inputs, expected outputs and calculation basis. Never submit actual customer drawings, supplier pricing, personal data, confidential ERP exports or credentials. Submit tests with proposed logic changes. Keep cost and units explicit, use accessible labels, and document limitations.
 
 Licensed under MIT.
+
 

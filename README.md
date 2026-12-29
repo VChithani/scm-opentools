@@ -1,4 +1,4 @@
-# SCM OpenTools
+# SCM OpenTools v1.1
 
 Free, open-source supply chain calculators designed for manufacturing, purchasing, receiving, operations, inventory and shipping professionals.
 
@@ -23,6 +23,22 @@ Then visit http://localhost:8000.
 - Machine capacity planner: estimated throughput with availability and yield.
 - On-time delivery analyzer: OTD against all orders due; open past due explicit.
 
+- Economic order quantity (EOQ): annual ordering and holding costs.
+- Inventory turnover: annual turns and days inventory outstanding.
+- ABC inventory classification: pasted item and annual value data.
+- End-to-end lead time: sequential planning and transit stages.
+- CBM calculator: rectangular cargo volume.
+- Dimensional weight: parcel or air shipment dimensional and chargeable weight.
+- Container carton capacity: uniform grid estimates with rotation.
+- Pallet carton capacity: uniform upright carton grid estimates.
+- Freight density: estimated weight per cubic foot.
+- Freight emissions: distance, shipment mass and user-supplied emission factor.
+- Fuel surcharge: user-supplied contract rate and eligible charges.
+- Landed cost: goods, shipping, user-supplied duty rate and other charges.
+- TL vs. LTL comparison: comparable quoted shipment costs.
+
+The reference directory links to nine official or industry-standard sources for carrier identifiers, codes, container specifications, hazardous-materials guidance, tariff classification and trade terms. It does not reproduce proprietary databases or infer current freight classes, duties or rates. Loading estimates are simplified rectangular grids, not load securing or detailed packing optimization.
+
 Each tool includes fictional prefilled example data, input validation, assumption/limitation notes, and Excel-compatible CSV export. All calculations run in the browser. No external APIs, accounts, analytics, inventory connections or paid services are required.
 
 ## Test
@@ -40,14 +56,14 @@ If necessary set CHROME_PATH to the executable path. On Windows, PowerShell exam
     $env:CHROME_PATH = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
     node tests/browser-smoke.cjs
 
-The smoke test verifies filter/search behavior, example results for all calculators, input edit/recalculate, error handling, reset, and responsive widths. Browser export creation is implemented but file-download end-to-end verification is not part of this smoke test; CSV serialization and injection protections are unit-tested.
+The smoke test verifies filter/search behavior, example results for all 21 calculators, nine reference links, input edit/recalculate, error handling, reset, and responsive widths. Browser export creation is implemented but file-download end-to-end verification is not part of this smoke test; CSV serialization and injection protections are unit-tested.
 
 ## Deploy on GitHub Pages (free static hosting)
 
 1. Create a new public GitHub repository, e.g. scm-opentools.
 2. Upload the contents of this directory (including the .github folder) to the main branch. Do not upload an enclosing ZIP or parent folder.
 3. Edit project-config.js to verify the LinkedIn profile and add the repository URL, e.g. https://github.com/YOUR-USERNAME/scm-opentools.
-4. In the repository, go to Settings → Pages. Select Deploy from a branch, main, / (root) as the source.
+4. In the repository, go to Settings > Pages. Select Deploy from a branch, main, / (root) as the source.
 5. Push to main, or run the workflow manually in Actions. GitHub Pages publishes the main branch; the separate workflow runs formula tests. Review passing tests before publishing future changes.
 6. Open the URL shown in the deployment result. Example format: https://YOUR-USERNAME.github.io/scm-opentools/
 7. Pin the repository on your GitHub profile and add the actual live URL to LinkedIn once verified.

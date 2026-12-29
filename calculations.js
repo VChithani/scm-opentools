@@ -84,9 +84,82 @@
     const open=due-on-late, percent=on/due*100, needed=Math.max(0,Math.ceil(due*target/100-1e-9)-on);
     return result([metric('On-time delivery',fmt(percent,1)+'%'),metric('Late completed',fmt(late,0)),metric('Open past-due orders',fmt(open,0)),metric('Target variance',fmt(percent-target,1)+' pp')],percent>=target?'The period meets its target. Maintain consistent cutoff and delivery definitions.':'The period is below target by '+fmt(target-percent,1)+' percentage points ('+needed+' additional on-time completions would have been required). Past lateness cannot be reversed.',{headers:['Status','Orders','Share'],rows:[['On time',on,fmt(percent,1)+'%'],['Late complete',late,fmt(late/due*100,1)+'%'],['Open past due',open,fmt(open/due*100,1)+'%']]});
   }
+  function eoq(v) {
+    const demand=n(v,'demand','Annual demand',1), order=n(v,'order','Order cost',.01), holding=n(v,'holding','Annual holding cost per unit',.01);
+    const q=Math.sqrt(2*demand*order/holding), whole=Math.max(1,Math.round(q)), annual=demand/whole*order+whole/2*holding;
+    return result([metric('Suggested order quantity',fmt(whole,0)+' units'),metric('Estimated orders per year',fmt(demand/whole)),metric('Average cycle inventory',fmt(whole/2)+' units'),metric('Annual ordering + holding cost',money(annual))],'Compare with supplier minimums, pack sizes and available storage. The calculated quantity is not a purchase authorization.');
+  }
+  function turnover(v) {
+    const cogs=n(v,'cogs','Cost of goods sold'), start=n(v,'start','Opening inventory'), end=n(v,'end','Closing inventory'), days=n(v,'days','Period days',1,3660,true);
+    const avg=(start+end)/2; requireValue(avg>0,'Average inventory must be greater than zero.'); const turns=cogs/avg;
+    return result([metric('Inventory turnover',fmt(turns)+' turns'),metric('Days inventory outstanding',turns>0?fmt(days/turns)+' days':'Not defined'),metric('Average inventory value',money(avg)),metric('COGS for period',money(cogs))],'Compare periods with the same costing basis and duration. Low turnover may reflect slow-moving stock, seasonality or deliberate buffers.');
+  }
+  function abc(v) {
+    const a=n(v,'a','A cutoff (%)',1,99), b=n(v,'b','A+B cutoff (%)',a,100); requireValue(b>a,'The A+B cutoff must exceed the A cutoff.');
+    const lines=String(v.items??'').trim().split(/\r?\n/).filter(x=>x.trim());
+    requireValue(lines.length>=1&&lines.length<=1000,'Enter 1–1000 SKU rows.');
+    const names=new Set();
+    const items=lines.map((line,i)=>{const parts=line.trim().split(',').map(s=>s.trim());requireValue(parts.length===3&&parts[0], 'Row '+(i+1)+': enter SKU, annual units, unit cost.');
+      const [sku,qty,cost]=parts;requireValue(!names.has(sku.toLowerCase()),'Duplicate SKU: '+sku); names.add(sku.toLowerCase());const units=number(qty,'Row '+(i+1)+' units'), unit=number(cost,'Row '+(i+1)+' cost');return {sku,units,unit,value:units*unit};});
+    items.sort((x,y)=>y.value-x.value||x.sku.localeCompare(y.sku));const total=items.reduce((s,x)=>s+x.value,0);requireValue(total>0,'Total annual usage value must be greater than zero.');
+    let cum=0;const counts={A:0,B:0,C:0};const rows=items.map(x=>{const before=cum/total*100;let cls=x.value===0?'C':before<a-1e-9?'A':before<b-1e-9?'B':'C';cum+=x.value;counts[cls]++;return [x.sku,fmt(x.units),money(x.unit),money(x.value),fmt(cum/total*100,2)+'%',cls];});
+    return result([metric('Total annual usage value',money(total)),metric('Class A SKUs',fmt(counts.A,0)),metric('Class B SKUs',fmt(counts.B,0)),metric('Class C SKUs',fmt(counts.C,0))],'Prioritize cycle counts, purchasing review and controls by class. This convention assigns the cutoff-crossing SKU to the preceding class; it may exceed the threshold.',{headers:['SKU','Annual units','Unit cost','Annual usage value','Cumulative share','Class'],rows});
+  }
+  function leadtime(v) {
+    const labels=['Order processing','Supplier preparation','Transit','Receiving / inspection','Putaway'];const hours=['order','supplier','transit','receiving','putaway'].map((k,i)=>n(v,k,labels[i]));const total=hours.reduce((s,x)=>s+x,0);const target=n(v,'target','Target days',0);const i=hours.indexOf(Math.max(...hours));
+    return result([metric('End-to-end lead time',fmt(total)+' days'),metric('Largest stage',total?labels[i]:'None'),metric('Variance to target',fmt(total-target)+' days'),metric('Longest-stage share',total?fmt(hours[i]/total*100)+'%':'0%')],total>target?'Identify and reduce the largest controllable delay before changing safety stock assumptions.':'The entered lead time meets the target.',{headers:['Sequential stage','Days'],rows:labels.map((x,i)=>[x,fmt(hours[i])])});
+  }
+  const dims=(v,keys=['length','width','height'])=>keys.map(k=>n(v,k,k,.001,1e7));
+  const cubic=(d)=>d.reduce((a,b)=>a*b,1);
+  function cbm(v) {
+    const d=dims(v), qty=n(v,'qty','Packages',1,1e9,true), factor={'cm':.01,'in':.0254,'m':1}[v.unit];requireValue(factor,'Select a supported dimension unit.');
+    const volume=cubic(d.map(x=>x*factor)), total=volume*qty;
+    return result([metric('Shipment volume',fmt(total,4)+' m³'),metric('Per package volume',fmt(volume,4)+' m³'),metric('Total cubic feet',fmt(total/0.028316846592,3)+' ft³'),metric('Packages',fmt(qty,0))],'Use external package dimensions including packaging. Calculate mixed carton sizes separately and sum their volumes.');
+  }
+  function dimensional(v) {
+    const d=dims(v), actual=n(v,'actual','Actual weight per carton',.001), divisor=n(v,'divisor','Carrier dimensional divisor',.001), qty=n(v,'qty','Cartons',1,1e9,true), inc=n(v,'increment','Billing rounding increment',.001);
+    const raw=cubic(d)/divisor, rounded=Math.ceil(Math.max(raw,actual)/inc-1e-10)*inc;
+    return result([metric('Total billable weight',fmt(rounded*qty,3)+' lb'),metric('Raw dimensional weight/carton',fmt(raw,3)+' lb'),metric('Actual weight/carton',fmt(actual,3)+' lb'),metric('Billable weight/carton',fmt(rounded,3)+' lb')],raw>actual?'Dimensional weight drives the estimate. Check carrier-specific rounding, surcharges and measurement rules.':'Actual weight drives the estimate. Confirm carrier contract and billing increment.');
+  }
+  function bestFit(space,box,rotate=true) {
+    const [a,b,c]=box;const perms=rotate?[[a,b,c],[b,a,c],[a,c,b],[c,a,b],[b,c,a],[c,b,a]]:[[a,b,c],[b,a,c]];
+    return perms.map(p=>({p,counts:space.map((s,i)=>Math.floor(s/p[i]+1e-10))})).map(x=>({...x,count:cubic(x.counts)})).sort((a,b)=>b.count-a.count)[0];
+  }
+  function container(v) {
+    const space=dims(v,['insideL','insideW','insideH']), box=dims(v), payload=n(v,'payload','Available payload (kg)'), weight=n(v,'weight','Carton gross weight (kg)',.001), rotate=v.rotate==='yes';requireValue(['yes','no'].includes(v.rotate),'Select rotation option.');
+    const best=bestFit(space,box,rotate), massLimit=Math.floor(payload/weight), fit=Math.min(best.count,massLimit), utilization=fit*cubic(box)/cubic(space)*100;
+    return result([metric('Estimated carton capacity',fmt(fit,0)+' cartons'),metric('Uniform grid capacity',fmt(best.count,0)),metric('Payload-limited capacity',fmt(massLimit,0)),metric('Volume occupied',fmt(utilization)+'%')],(fit===0?'No carton fits within the entered constraints. ':best.count<=massLimit?'Uniform grid dimensions are limiting. ':'Payload is limiting. ')+'Not a load plan: verify door opening, stackability, distribution, securing, clearances and equipment ratings.',{headers:['Orientation (cm)','Length × width × height counts'],rows:[[best.p.join(' × '),best.counts.join(' × ')]]});
+  }
+  function pallet(v) {
+    const space=dims(v,['palletL','palletW','loadH']), box=dims(v), payload=n(v,'payload','Net carton payload (kg)'), weight=n(v,'weight','Carton gross weight (kg)',.001);
+    const best=bestFit(space,box,false), fit=Math.min(best.count,Math.floor(payload/weight)), layer=best.counts[0]*best.counts[1];
+    return result([metric('Estimated cartons per pallet',fmt(fit,0)),metric('Cartons per full layer',fmt(layer,0)),metric('Maximum full layers (height)',fmt(best.counts[2],0)),metric('Total carton weight',fmt(fit*weight)+' kg')],'Upright cartons only; compares two uniform layer orientations with no overhang. Partial final layers may be unstable. Verify pallet and carton strength, load securing and actual equipment ratings.');
+  }
+  function density(v) {
+    const d=dims(v), weight=n(v,'weight','Gross package weight (lb)',.001), qty=n(v,'qty','Identical packages',1,1e9,true), ft=cubic(d)/1728, lbft=weight/ft;
+    return result([metric('Freight density',fmt(lbft,3)+' lb/ft³'),metric('Volume per package',fmt(ft,3)+' ft³'),metric('Shipment volume',fmt(ft*qty,3)+' ft³'),metric('Shipment gross weight',fmt(weight*qty,2)+' lb')],'Density is one freight classification factor. Confirm the applicable commodity code, handling, liability and stowability with NMFTA or your carrier; this tool does not assign a binding class.');
+  }
+  function emissions(v) {
+    const mass=n(v,'mass','Cargo mass (kg)'), distance=n(v,'distance','Distance (km)'), factor=n(v,'factor','Emission factor (g CO2e/t-km)');const tkm=mass/1000*distance, kg=tkm*factor/1000;
+    return result([metric('Estimated shipment emissions',fmt(kg,3)+' kg CO2e'),metric('Transport activity',fmt(tkm,3)+' t-km'),metric('Emissions in tonnes',fmt(kg/1000,5)+' t CO2e'),metric('Factor applied',fmt(factor)+' g/t-km')],'Use a verified factor for the transport mode, geography, vehicle and reporting boundary. The example factor is fictional, not a default real-world emission factor.');
+  }
+  function fuel(v) {
+    const line=n(v,'line','Base linehaul cost'), rate=n(v,'rate','Contract surcharge rate (%)',0,1000), fees=n(v,'fees','Other fixed fees');
+    const surcharge=line*rate/100;
+    return result([metric('Total freight estimate',money(line+surcharge+fees)),metric('Fuel surcharge',money(surcharge)),metric('Base linehaul',money(line)),metric('Other fees',money(fees))],'Use the actual surcharge percentage from your contract or carrier table; diesel-index thresholds and per-mile formulas are carrier-specific.');
+  }
+  function landed(v) {
+    const qty=n(v,'qty','Units purchased',1,1e9,true), unit=n(v,'unit','Unit purchase price'), freight=n(v,'freight','Inbound freight'), insurance=n(v,'insurance','Insurance'), customs=n(v,'customs','Entered customs value'), rate=n(v,'rate','Entered duty rate (%)',0,1000), other=n(v,'other','Other costs'), duty=customs*rate/100, total=qty*unit+freight+insurance+duty+other;
+    return result([metric('Estimated landed cost per unit',money(total/qty)),metric('Total landed cost',money(total)),metric('Entered-duty estimate',money(duty)),metric('Added cost per unit',money((total-qty*unit)/qty))],'Enter applicable customs value, tariff rate and fees confirmed with your broker or official tariff source. No automatic duty, tax, trade-remedy or customs classification determination.');
+  }
+  function truckcompare(v) {
+    const qty=n(v,'qty','Pallets to ship',1,1e6,true), truckcap=n(v,'truckcap','Pallets per truck',1,1e6,true), tl=n(v,'tl','All-in truckload cost per truck'), ltl=n(v,'ltl','LTL cost per pallet'), base=n(v,'base','LTL base fee'), trucks=Math.ceil(qty/truckcap), truckcost=trucks*tl, ltlcost=base+qty*ltl, diff=Math.abs(truckcost-ltlcost);
+    return result([metric('Lower quoted cost',truckcost===ltlcost?'Equal':truckcost<ltlcost?'Truckload':'LTL'),metric('Truckload total',money(truckcost)),metric('LTL total',money(ltlcost)),metric('Cost difference',money(diff))],'At '+fmt(trucks,0)+' truck(s), compare capacity, transit, accessorial charges and quote terms. LTL is modeled with a simple base fee plus linear per-pallet rate, not a tariff.');
+  }
+
   function csv(rows) {
     const sanitize=v=>{let s=String(v??'');if(/^[\s\u0000-\u001F]*[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
     return rows.map(r=>r.map(sanitize).join(',')).join('\r\n');
   }
-  return {kanban,reorder,scorecard,rfq,batch,receiving,capacity,otd,csv};
+  return {kanban,reorder,scorecard,rfq,batch,receiving,capacity,otd,eoq,turnover,abc,leadtime,cbm,dimensional,container,pallet,density,emissions,fuel,landed,truckcompare,csv};
 });

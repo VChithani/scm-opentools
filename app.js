@@ -91,24 +91,382 @@ function about(){
  main.innerHTML='<div class="about"><a href="#home" class="crumb">← All tools</a><h1>About SCM OpenTools</h1><p>SCM OpenTools is a lightweight, open-source collection of practical calculators for supply chain, operations and manufacturing professionals. Its purpose is to make common planning decisions easier to evaluate, discuss and document.</p><section class="panel"><h2>How to use the tools</h2><ol><li>Choose a calculator and review its methodology.</li><li>Load a fictional example or enter your own values.</li><li>Calculate and inspect the result, including the assumptions.</li><li>Export the input and output data as a CSV file for your records.</li></ol><h2>Privacy</h2><p>The application runs locally in your browser. No account, application database, analytics, third-party tracking requests or remote calculation APIs are used by the application. Your hosting provider may keep normal access logs.</p><h2>Open-source project</h2><p>The source package includes the <a href="LICENSE">MIT license</a>, calculation tests, methodology and free-hosting instructions. No proprietary company data or supplier information is included. Community feedback and corrections are encouraged through the source repository.</p><p id="project-links"></p><h2>Scope</h2><p>These tools support generic planning and review. They are not an ERP, purchasing authorization, validated scheduling engine or substitute for professional judgment. Verify calculations with your actual business rules and constraints before operational decisions.</p></section></div>';
 }
 function projectLinks(){ const target=document.querySelector('#project-links'); if(!target)return; const config=window.SCM_PROJECT||{}; for(const [url,label] of [[config.authorLink,'Connect with the project creator on LinkedIn'],[config.repositoryLink,'View source code and contribute']]){if(!url)continue; try{const u=new URL(url);if(u.protocol!=='https:')continue;const a=document.createElement('a');a.href=u.href;a.textContent=label;a.target='_blank';a.rel='noopener noreferrer';if(target.childNodes.length)target.append(document.createTextNode(' · '));target.append(a);}catch{}} }
-function references(){
- const entries=[
-  ['Airport codes','IATA','Look up assigned airport and airline identifiers.','https://www.iata.org/en/publications/directories/code-search/'],
-  ['Motor carrier records','FMCSA SAFER','Look up US carriers using their DOT number, MC/MX number or company name.','https://safer.fmcsa.dot.gov/Companysnapshot.aspx'],
-  ['Container equipment','Hapag-Lloyd','Check example equipment dimensions and confirm actual equipment specifications with the carrier.','https://www.hapag-lloyd.com/en/services-information/cargo-fleet/container.html'],
-  ['Hazardous materials rules','US DOT PHMSA','Consult official hazardous materials regulations and training guidance before shipping.','https://www.phmsa.dot.gov/'],
-  ['HS & tariff classification','US International Trade Administration','Read about HS classification and official US import and export code resources.','https://www.trade.gov/harmonized-system-hs-codes'],
-  ['Incoterms®','International Chamber of Commerce','Consult the authoritative rules and current official material; some resources may be paid.','https://iccwbo.org/business-solutions/incoterms-rules/'],
-  ['Freight classification / NMFC','NMFTA','Learn about freight classification and consult the official classification service; access may require a subscription.','https://nmfta.org/standards/classification/nmfc/'],
-  ['Carrier SCAC identifiers','NMFTA','Find the official service for SCAC verification; access conditions may apply.','https://scac.nmfta.org/'],
-  ['Seaport and trade location codes','UNECE','Find the authoritative UN/LOCODE releases and country listings.','https://unece.org/trade/uncefact/unlocode']
- ];
- main.innerHTML='<div class="crumb"><a href="#home">← All tools</a></div><div class="tool-heading"><div><h1>Official reference directory</h1><p>Find authoritative information without relying on copied or outdated code tables.</p></div></div><div class="tool-grid">'+entries.map(([name,source,desc,url])=>'<a class="tool-card" data-tool-category="References" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'"><div class="tool-top"><span class="tag">'+esc(source)+'</span><span class="arrow" aria-hidden="true">↗</span></div><h3>'+esc(name)+'</h3><p>'+esc(desc)+'</p><span class="link">Visit official resource ↗</span></a>').join('')+'</div><p class="form-foot">Links open external websites. Their access conditions, policies, and data freshness are controlled by the provider. SCM OpenTools does not perform legal, safety, regulatory or tariff classification.</p>';
+const referenceEntries=[
+  {
+    "id": "airport",
+    "name": "Airport & airline codes",
+    "source": "IATA",
+    "overview": "Identify airports and airlines consistently on air cargo bookings and tracking documents.",
+    "rows": [
+      [
+        "PDX",
+        "Portland International Airport"
+      ],
+      [
+        "SEA",
+        "Seattle–Tacoma International Airport"
+      ],
+      [
+        "LAX",
+        "Los Angeles International Airport"
+      ],
+      [
+        "BUR",
+        "Hollywood Burbank Airport"
+      ],
+      [
+        "Airline designator",
+        "Two-character IATA airline identifier"
+      ]
+    ],
+    "headers": [
+      "Example / format",
+      "Meaning"
+    ],
+    "use": "Use airport codes to communicate origin and destination with a freight forwarder. Airport and city identifiers are not always interchangeable.",
+    "limit": "Examples only; verify current assignments and airline identifiers through IATA.",
+    "url": "https://www.iata.org/en/publications/directories/code-search/"
+  },
+  {
+    "id": "carrier",
+    "name": "Motor carrier records",
+    "source": "FMCSA SAFER",
+    "overview": "Understand the carrier information available in the US federal Company Snapshot before reviewing a trucking provider.",
+    "headers": [
+      "Field",
+      "What it identifies"
+    ],
+    "rows": [
+      [
+        "USDOT number",
+        "Federal motor carrier identifier"
+      ],
+      [
+        "MC / MX number",
+        "Operating authority identifier when applicable"
+      ],
+      [
+        "Company name",
+        "Legal or trade name"
+      ],
+      [
+        "Safety rating",
+        "Reported federal rating, if assigned"
+      ],
+      [
+        "Inspection summary",
+        "Recorded roadside inspection and out-of-service information"
+      ]
+    ],
+    "use": "Match the carrier identity to your quote and vendor master. Review the current record and verify applicable operating authority, insurance and other qualification requirements separately.",
+    "limit": "This guide does not contain live carrier records or make a carrier approval determination.",
+    "url": "https://safer.fmcsa.dot.gov/CompanySnapshot.aspx"
+  },
+  {
+    "id": "equipment",
+    "name": "Container equipment",
+    "source": "Hapag-Lloyd",
+    "overview": "Compare common dry-container sizes before estimating the loading space for boxes, pallets or machined components.",
+    "headers": [
+      "Equipment example",
+      "Internal length × width × height",
+      "Capacity"
+    ],
+    "rows": [
+      [
+        "20 ft standard",
+        "5.900 × 2.352 × 2.395 m",
+        "33.2 m³"
+      ],
+      [
+        "40 ft standard",
+        "12.032 × 2.352 × 2.395 m",
+        "67.7 m³"
+      ],
+      [
+        "40 ft high cube",
+        "See carrier specifications",
+        "76.3 m³"
+      ]
+    ],
+    "use": "Use verified internal dimensions and allowable payload in the container loading calculator. Check the door opening and packing clearances separately.",
+    "limit": "Hapag-Lloyd fleet examples, not guaranteed dimensions or payloads. Confirm assigned equipment and applicable weight limits before loading.",
+    "url": "https://www.hapag-lloyd.com/en/services-information/cargo-fleet/container.html",
+    "more": [
+      [
+        "20 ft specification",
+        "https://www.hapag-lloyd.com/en/services-information/cargo-fleet/container/20-standard.html"
+      ],
+      [
+        "40 ft specification",
+        "https://www.hapag-lloyd.com/en/services-information/cargo-fleet/container/40-standard.html"
+      ],
+      [
+        "High cube specification",
+        "https://www.hapag-lloyd.com/en/services-information/cargo-fleet/container/40-standard-high-cube.html"
+      ]
+    ],
+    "tools": [
+      "container",
+      "cbm"
+    ]
+  },
+  {
+    "id": "hazmat",
+    "name": "Hazardous materials rules",
+    "source": "US DOT PHMSA",
+    "overview": "Hazardous materials transportation is subject to specialized requirements that depend on the material, shipment and transportation mode.",
+    "headers": [
+      "Topic",
+      "What to establish"
+    ],
+    "rows": [
+      [
+        "Classification",
+        "Whether the material is regulated and what designation applies"
+      ],
+      [
+        "Packaging",
+        "Whether the intended package is permitted for the shipment"
+      ],
+      [
+        "Hazard communication",
+        "Applicable documentation, markings and labels"
+      ],
+      [
+        "Training",
+        "Whether involved personnel meet applicable training requirements"
+      ]
+    ],
+    "use": "Bring the product details and available safety documentation to a qualified hazardous materials specialist before arranging transport.",
+    "limit": "Educational orientation only. No classification, packaging specification or authorization to ship is provided. Consult current regulations and qualified personnel.",
+    "url": "https://www.phmsa.dot.gov/",
+    "more": [["Hazmat training and guidance","https://www.phmsa.dot.gov/training/hazmat/training-modules"]]
+  },
+  {
+    "id": "hs",
+    "name": "HS & tariff classification",
+    "source": "US International Trade Administration",
+    "overview": "The Harmonized System provides a shared structure for classifying goods in international trade. National import and export schedules add their own detail.",
+    "headers": [
+      "Code structure",
+      "Purpose"
+    ],
+    "rows": [
+      [
+        "2 digits",
+        "HS chapter"
+      ],
+      [
+        "4 digits",
+        "HS heading"
+      ],
+      [
+        "6 digits",
+        "International HS subheading"
+      ],
+      [
+        "10 digits (US import)",
+        "HTSUS classification"
+      ],
+      [
+        "10 digits (US export)",
+        "Schedule B classification"
+      ]
+    ],
+    "use": "Gather product description, composition, function and destination. After an authoritative classification and duty estimate have been obtained, enter them into the landed-cost tool.",
+    "limit": "This is not an HS code lookup or tariff determination. Actual classification and duty depend on product details and current rules.",
+    "url": "https://www.trade.gov/harmonized-system-hs-codes",
+    "tools": [
+      "landed"
+    ]
+  },
+  {
+    "id": "incoterms",
+    "name": "Incoterms®",
+    "source": "International Chamber of Commerce",
+    "overview": "Incoterms® clarify selected delivery, cost and risk obligations between a buyer and seller under a sales contract.",
+    "headers": [
+      "Rule",
+      "General orientation"
+    ],
+    "rows": [
+      [
+        "EXW",
+        "Goods made available at named place"
+      ],
+      [
+        "FCA",
+        "Handover to nominated carrier at named place"
+      ],
+      [
+        "CPT",
+        "Carriage paid to destination; risk transfer occurs earlier"
+      ],
+      [
+        "CIP",
+        "CPT with seller-arranged insurance"
+      ],
+      [
+        "DAP",
+        "Delivery at destination, before unloading"
+      ],
+      [
+        "DPU",
+        "Delivery includes unloading at destination"
+      ],
+      [
+        "DDP",
+        "Delivery with seller handling import clearance and duties"
+      ],
+      [
+        "FAS",
+        "Delivery alongside vessel"
+      ],
+      [
+        "FOB",
+        "Delivery aboard vessel"
+      ],
+      [
+        "CFR",
+        "Freight paid to destination port; risk transfers at origin aboard vessel"
+      ],
+      [
+        "CIF",
+        "CFR with seller-arranged insurance"
+      ]
+    ],
+    "use": "EXW through DDP are multimodal rules; FAS through CIF are restricted to sea and inland waterway. Document the selected rule, named place and applicable edition in the commercial agreement.",
+    "limit": "Original educational overview of Incoterms® 2020, not the official rules or legal advice. Consult the ICC publication for complete obligations.",
+    "url": "https://iccwbo.org/business-solutions/incoterms-rules/",
+    "tools": [
+      "landed"
+    ]
+  },
+  {
+    "id": "nmfc",
+    "name": "Freight classification / NMFC",
+    "source": "NMFTA",
+    "overview": "National Motor Freight Classification supports less-than-truckload (LTL) freight rating. Density is one of several relevant characteristics.",
+    "headers": [
+      "Factor",
+      "Meaning"
+    ],
+    "rows": [
+      [
+        "Density",
+        "Weight relative to occupied volume"
+      ],
+      [
+        "Handling",
+        "Effort and difficulty of moving the freight"
+      ],
+      [
+        "Stowability",
+        "Ability to fit and travel with other cargo"
+      ],
+      [
+        "Liability",
+        "Potential for loss, damage or related exposure"
+      ]
+    ],
+    "use": "Example: a 48 × 40 × 48 in pallet occupies about 53.33 ft³. At 800 lb gross weight, density is 15 lb/ft³. Use the freight density calculator before confirming class with the authorized provider.",
+    "limit": "Do not assign class from density alone. Confirm the applicable NMFC item, conditions and class using the current authorized classification service.",
+    "url": "https://nmfta.org/standards/classification/nmfc/",
+    "tools": [
+      "density",
+      "truckcompare"
+    ]
+  },
+  {
+    "id": "scac",
+    "name": "Carrier SCAC identifiers",
+    "source": "NMFTA",
+    "overview": "A Standard Carrier Alpha Code is a short transportation company identifier used in freight records and electronic data exchange.",
+    "headers": [
+      "Reference field",
+      "Meaning"
+    ],
+    "rows": [
+      [
+        "SCAC",
+        "Two to four alphabetic characters"
+      ],
+      [
+        "USDOT number",
+        "Separate federal motor carrier identifier"
+      ],
+      [
+        "MC number",
+        "Separate operating authority identifier"
+      ],
+      [
+        "EDI / ASN",
+        "Common business contexts for carrier identification"
+      ]
+    ],
+    "use": "Store the verified SCAC separately from other carrier identifiers in a supplier or carrier master. Match it to the correct provider and service.",
+    "limit": "No live or licensed SCAC directory is reproduced here. Confirm active assignments through NMFTA.",
+    "url": "https://scac.nmfta.org/"
+  },
+  {
+    "id": "locode",
+    "name": "Seaport & trade location codes",
+    "source": "UNECE",
+    "overview": "UN/LOCODE identifies trade and transport locations, including many ports and inland terminals, with a country prefix and location suffix.",
+    "headers": [
+      "Example / format",
+      "Meaning"
+    ],
+    "rows": [
+      [
+        "US + LAX",
+        "Los Angeles, United States"
+      ],
+      [
+        "BE + ANR",
+        "Antwerp, Belgium"
+      ],
+      [
+        "SG + SIN",
+        "Singapore"
+      ],
+      [
+        "First 2 characters",
+        "Country identifier"
+      ],
+      [
+        "Next 3 characters",
+        "Location identifier"
+      ]
+    ],
+    "use": "Use the applicable UN/LOCODE when a booking, bill of lading or logistics system requests a trade location code rather than an airport code.",
+    "limit": "Illustrative entries only; verify current release, location name and function in UNECE listings.",
+    "url": "https://unece.org/trade/uncefact/unlocode"
+  }
+];
+function references(id){
+ const entry=referenceEntries.find(e=>e.id===id);
+ const external=(url,label)=>'<a class="btn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+' ↗</a>';
+ if(entry){
+  const toolLinks=(entry.tools||[]).map(id=>tools.find(t=>t.id===id)).filter(Boolean).map(t=>'<a class="btn primary" href="#tool/'+esc(t.id)+'">'+esc(t.name)+' →</a>').join('');
+  main.innerHTML='<div class="crumb"><a href="#references">← All references</a><span>/</span><span>'+esc(entry.source)+'</span></div><div class="tool-heading"><div><h1>'+esc(entry.name)+'</h1><p>'+esc(entry.overview)+'</p></div></div><div class="workbench"><section class="panel"><div class="panel-head"><h2>Quick reference</h2></div><div class="table-scroll" tabindex="0" aria-label="Reference table"><table style="white-space:normal"><thead><tr>'+entry.headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+entry.rows.map(row=>'<tr>'+row.map(value=>'<td>'+esc(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p class="form-foot">Educational guide · reviewed January 2027</p></section><div><section class="panel"><div class="panel-head"><h2>Using this reference</h2></div><p>'+esc(entry.use)+'</p><div class="advice">'+esc(entry.limit)+'</div>'+(toolLinks?'<h3>Related calculators</h3><div class="actions">'+toolLinks+'</div>':'')+'</section><section class="panel method"><h2>Official sources & further reading</h2><p>Go to the provider for complete guidance, current records and verification.</p><div class="actions">'+external(entry.url,entry.source)+(entry.more||[]).map(([label,url])=>external(url,label)).join('')+'</div></section></div></div>';
+  return;
+ }
+ main.innerHTML='<div class="crumb"><a href="#home">← All tools</a></div><div class="tool-heading"><div><h1>References</h1><p>Read quick guides and practical examples here, then consult official sources when you need more detail or current records.</p></div></div><div class="catalog-head"><h2>Reference library</h2><label class="search">'+icon('search')+'<input id="reference-search" type="search" aria-label="Search references" placeholder="Search codes, sources or topics"></label></div><p id="reference-count" class="form-foot" aria-live="polite"></p><div class="tool-grid" id="reference-grid"></div><p class="form-foot">These are educational summaries and selected examples, not a live or complete official database. Official links open in a new tab; provider access conditions may apply.</p>';
+ const grid=document.getElementById('reference-grid'), search=document.getElementById('reference-search'), count=document.getElementById('reference-count');
+ function render(){
+  const words=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches=referenceEntries.filter(e=>words.every(w=>JSON.stringify(e).toLowerCase().includes(w)));
+  count.textContent=matches.length+' of '+referenceEntries.length+' references';
+  grid.innerHTML=matches.length?matches.map(e=>'<article class="tool-card" data-tool-category="References"><div class="tool-top"><span class="tag">'+esc(e.source)+'</span></div><h3>'+esc(e.name)+'</h3><p>'+esc(e.overview)+'</p><div class="actions" style="margin-top:auto"><a class="btn primary" href="#references/'+esc(e.id)+'">View reference →</a>'+external(e.url,'Official site')+'</div></article>').join(''):'<div class="empty">No matching references. Try a different search term.</div>';
+ }
+ search.addEventListener('input',render);render();
 }
 
 function navigate(){
- const route=location.hash.replace(/^#/,'');const id=route.startsWith('tool/')?route.slice(5):null;const t=tools.find(x=>x.id===id);
- main.dataset.route=t?t.id:route==='about'?'about':route==='references'?'references':'home'; if(t){toolPage(t);document.title=t.name+' | SCM OpenTools';}else if(route==='references'){references();document.title='Official references | SCM OpenTools';}else if(route==='about'){about();projectLinks();document.title='About | SCM OpenTools';}else{home();document.title='SCM OpenTools — Practical tools for better operations';}
+ const route=location.hash.replace(/^#/,'');const id=route.startsWith('tool/')?route.slice(5):null;const t=tools.find(x=>x.id===id);const referenceRoute=route==='references'||route.startsWith('references/');const referenceId=route.startsWith('references/')?route.slice(11):null;
+ main.dataset.route=t?t.id:route==='about'?'about':referenceRoute?'references':'home'; if(t){toolPage(t);document.title=t.name+' | SCM OpenTools';}else if(referenceRoute){references(referenceId);document.title='Official references | SCM OpenTools';}else if(route==='about'){about();projectLinks();document.title='About | SCM OpenTools';}else{home();document.title='SCM OpenTools — Practical tools for better operations';}
  window.scrollTo(0,0);
 }
 const footerLinks=document.querySelector('#footer-links'); if(footerLinks && window.SCM_PROJECT?.authorLink){try{const u=new URL(window.SCM_PROJECT.authorLink);if(u.protocol==='https:'){const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent='LinkedIn';footerLinks.append(document.createTextNode(' · '),a);}}catch{}} window.addEventListener('hashchange',navigate);navigate();

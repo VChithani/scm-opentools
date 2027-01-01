@@ -88,7 +88,7 @@ function toolPage(t){
  fill(true);calculate();
 }
 function about(){
- main.innerHTML='<div class="about"><a href="#home" class="crumb">← All tools</a><h1>About SCM OpenTools</h1><p>SCM OpenTools is a lightweight, open-source collection of practical calculators for supply chain, operations and manufacturing professionals. Its purpose is to make common planning decisions easier to evaluate, discuss and document.</p><section class="panel"><h2>How to use the tools</h2><ol><li>Choose a calculator and review its methodology.</li><li>Load a fictional example or enter your own values.</li><li>Calculate and inspect the result, including the assumptions.</li><li>Export the input and output data as a CSV file for your records.</li></ol><h2>Privacy</h2><p>The application runs locally in your browser. No account, application database, analytics, third-party tracking requests or remote calculation APIs are used by the application. Your hosting provider may keep normal access logs.</p><h2>Open-source project</h2><p>The source package includes the <a href="LICENSE">MIT license</a>, calculation tests, methodology and free-hosting instructions. No proprietary company data or supplier information is included. Community feedback and corrections are encouraged through the source repository.</p><p id="project-links"></p><h2>Scope</h2><p>These tools support generic planning and review. They are not an ERP, purchasing authorization, validated scheduling engine or substitute for professional judgment. Verify calculations with your actual business rules and constraints before operational decisions.</p></section></div>';
+ main.innerHTML='<div class="about"><a href="#home" class="crumb">← All tools</a><h1>About SCM OpenTools</h1><p>SCM OpenTools is a lightweight, open-source collection of practical calculators for supply chain, operations and manufacturing professionals. Its purpose is to make common planning decisions easier to evaluate, discuss and document.</p><section class="panel"><h2>How to use the tools</h2><ol><li>Choose a calculator and review its methodology.</li><li>Load a fictional example or enter your own values.</li><li>Calculate and inspect the result, including the assumptions.</li><li>Export the input and output data as a CSV file for your records.</li></ol><h2>Privacy</h2><p>Calculations run locally in your browser. Airport lookups can download public reference data from OurAirports on GitHub; the search query is processed in your browser and is not sent to the data provider. No account, application database, analytics or remote calculation APIs are used. Your hosting provider may keep normal access logs.</p><h2>Open-source project</h2><p>The source package includes the <a href="LICENSE">MIT license</a>, calculation tests, methodology and free-hosting instructions. No proprietary company data or supplier information is included. Community feedback and corrections are encouraged through the source repository.</p><p id="project-links"></p><h2>Scope</h2><p>These tools support generic planning and review. They are not an ERP, purchasing authorization, validated scheduling engine or substitute for professional judgment. Verify calculations with your actual business rules and constraints before operational decisions.</p></section></div>';
 }
 function projectLinks(){ const target=document.querySelector('#project-links'); if(!target)return; const config=window.SCM_PROJECT||{}; for(const [url,label] of [[config.authorLink,'Connect with the project creator on LinkedIn'],[config.repositoryLink,'View source code and contribute']]){if(!url)continue; try{const u=new URL(url);if(u.protocol!=='https:')continue;const a=document.createElement('a');a.href=u.href;a.textContent=label;a.target='_blank';a.rel='noopener noreferrer';if(target.childNodes.length)target.append(document.createTextNode(' · '));target.append(a);}catch{}} }
 const referenceEntries=[
@@ -124,7 +124,7 @@ const referenceEntries=[
       "Meaning"
     ],
     "use": "Use airport codes to communicate origin and destination with a freight forwarder. Airport and city identifiers are not always interchangeable.",
-    "limit": "Examples only; verify current assignments and airline identifiers through IATA.",
+    "limit": "Airport results use public-domain community data or local examples, not official IATA records. Verify current airport and airline assignments through IATA.",
     "url": "https://www.iata.org/en/publications/directories/code-search/"
   },
   {
@@ -445,15 +445,139 @@ const referenceEntries=[
     "url": "https://unece.org/trade/uncefact/unlocode"
   }
 ];
+const referenceLookupConfig={
+ airport:{label:'Airport or airline',placeholder:'Enter airport code, city, airport name or airline',choices:[['airport','Airport code / city'],['airline','Airline code / name']],hint:'Airport searches can use the public-domain OurAirports dataset. Airline assignments require IATA.'},
+ carrier:{label:'Carrier identifier or company name',placeholder:'Enter USDOT number, MC/MX number or company name',choices:[['dot','USDOT number'],['mc','MC / MX number'],['name','Company name']],hint:'Live carrier safety records must be retrieved directly from FMCSA.'},
+ equipment:{label:'Container type or size',placeholder:'e.g. 20 ft, 40 ft, high cube, reefer',hint:'Search available fleet examples by container size or type.'},
+ hazmat:{label:'Topic or material',placeholder:'e.g. packaging, training, lithium battery',choices:[['topic','General guidance topic'],['material','Specific material / UN number']],hint:'General topic guidance is available here; material-specific requirements must be checked with PHMSA and qualified personnel.'},
+ hs:{label:'HS code or product description',placeholder:'e.g. 6 digits, 8481.80 or stainless steel valve',choices:[['format','Code format / structure'],['product','Product / tariff classification']],hint:'Code structure can be explained locally. Product-specific tariff classification requires the official schedule.'},
+ incoterms:{label:'Incoterms® rule or name',placeholder:'e.g. FOB, Free on Board, DDP',hint:'Search any of the 11 Incoterms® 2020 rules by name or abbreviation.'},
+ nmfc:{label:'Freight item, NMFC code or topic',placeholder:'e.g. density, handling, steel components',choices:[['topic','Freight classification topic'],['item','Commodity / NMFC item']],hint:'Look up educational factors here; the current NMFC item and class require NMFTA.'},
+ scac:{label:'SCAC or carrier name',placeholder:'Enter a carrier code or company name',choices:[['code','SCAC code'],['name','Carrier name']],hint:'Active carrier assignments require the official NMFTA service.'},
+ locode:{label:'Port or trade location',placeholder:'e.g. USLAX, Los Angeles, BEANR',hint:'Search selected local examples by full UN/LOCODE or location name.'}
+};
+const incotermNames={EXW:'Ex Works',FCA:'Free Carrier',CPT:'Carriage Paid To',CIP:'Carriage and Insurance Paid To',DAP:'Delivered at Place',DPU:'Delivered at Place Unloaded',DDP:'Delivered Duty Paid',FAS:'Free Alongside Ship',FOB:'Free On Board',CFR:'Cost and Freight',CIF:'Cost, Insurance and Freight'};
+const normalizeReference=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function referenceMatches(row,query){
+ const q=normalizeReference(query), text=normalizeReference(row.join(' '));
+ return !!q&&q.split(/\s+/).every(word=>text.includes(word));
+}
+function referenceTable(headers,rows){
+ return '<div class="table-scroll" tabindex="0" aria-label="Lookup results"><table style="white-space:normal"><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+let airportDataPromise=null;
+const airportDataUrl='https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv';
+function parseAirportData(csv){
+ const airports=[];let header=null,row=[],value='',quoted=false;
+ function finishRow(){
+  row.push(value);value='';
+  if(!header){header=row.map(x=>x.replace(/^\uFEFF/,''));}
+  else if(row.length===header.length){
+   const get=k=>row[header.indexOf(k)]||'';
+   const code=get('iata_code').toUpperCase(),type=get('type'),name=get('name');
+   if(/^[A-Z]{3}$/.test(code)&&name&&type!=='closed')airports.push([code,name,get('municipality'),get('iso_country'),get('icao_code')||get('ident')]);
+  }
+  row=[];
+ }
+ for(let i=0;i<csv.length;i++){const c=csv[i];if(c==='"'){if(quoted&&csv[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(c===','&&!quoted){row.push(value);value='';}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&csv[i+1]==='\n')i++;finishRow();}else value+=c;}
+ if(value||row.length)finishRow();
+ if(!header||!header.includes('iata_code')||!airports.length)throw Error('Airport data unavailable');
+ return airports;
+}
+async function loadAirportData(){
+ if(!airportDataPromise){
+  airportDataPromise=(async()=>{const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),20000);try{const response=await fetch(airportDataUrl,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('Airport data unavailable');return parseAirportData(await response.text());}finally{clearTimeout(timer);}})();
+  airportDataPromise.catch(()=>{airportDataPromise=null;});
+ }
+ return airportDataPromise;
+}
+function searchAirportData(rows,query){
+ const q=normalizeReference(query), code=q.toUpperCase();
+ const exact=rows.filter(r=>r[0]===code||r[4]===code);
+ return exact.length?exact:rows.filter(r=>referenceMatches(r,query));
+}
+async function lookupReference(entry,mode,query){
+ const normalized=normalizeReference(query), compact=normalized.replace(/\s/g,'');
+ const result=(headers,rows,note='Selected reference information. Verify with the official source.',extra={})=>({headers,rows,note,...extra});
+ const unavailable=(note)=>({headers:[],rows:[],note,official:true});
+ if(!normalized)return unavailable('Enter a code, name or topic before searching.');
+ if(entry.id==='airport'){
+  if(mode==='airline')return unavailable('SCM OpenTools does not have an authorized live airline-code directory. Search the IATA airline directory for the current assignment.');
+  try{
+   const all=await loadAirportData(), matches=searchAirportData(all,query);
+   if(matches.length)return result(['IATA','Airport','City','Country','ICAO / ident'],matches.slice(0,30),'Source: OurAirports public-domain community data, not an official IATA assignment record. '+(matches.length>30?'Showing first 30 of '+matches.length+' matches. Refine your search. ':'')+'Verify before booking.',{openData:true});
+  }catch{
+   const rows=entry.rows.filter(r=>/^[A-Z]{3}$/.test(r[0])&&referenceMatches(r,query));
+   if(rows.length)return result(entry.headers,rows,'Airport data download unavailable. Showing matching built-in examples only; verify through IATA.');
+   return unavailable('The public airport dataset could not be loaded and no built-in example matches. Continue to IATA for an official search.');
+  }
+  return unavailable('No matching airport was found in the public dataset. Search IATA for the current assignment.');
+ }
+ if(entry.id==='carrier')return unavailable('A live Company Snapshot is required. Open FMCSA SAFER and search using the '+(mode==='dot'?'USDOT number':mode==='mc'?'MC/MX number':'company name')+' you entered. No carrier record has been verified.');
+ if(entry.id==='scac')return unavailable('SCM OpenTools cannot verify SCAC assignments or carrier status. Continue to the official NMFTA service and search the value you entered.');
+ if(entry.id==='hazmat'&&mode==='material')return unavailable('Material-specific classification and shipping requirements must be established using authoritative regulations and qualified personnel. No shipping determination has been made.');
+ if(entry.id==='hs'){
+  if(mode==='product')return unavailable('No authoritative product classification or duty determination is available in SCM OpenTools. Consult the official HS, HTSUS or Schedule B resources.');
+  const digits=query.replace(/[\s.\-]/g,'');
+  if(/^\d+$/.test(digits)){
+   const rows=entry.rows.filter(row=>row[0].startsWith(digits.length+' digits'));
+   if(rows.length)return result(entry.headers,rows,'This identifies only the structural level of an entered code. It does not validate the code or assign a product or duty.',{official:true});
+   return unavailable('The entered length does not match the reference levels available here. Check the applicable official schedule.');
+  }
+ }
+ if(entry.id==='nmfc'&&mode==='item')return unavailable('An actual NMFC item and class require the current authorized classification service. No freight class has been assigned.');
+ if(entry.id==='incoterms'){
+  const rows=entry.rows.map(r=>[r[0],incotermNames[r[0]],r[1],['FAS','FOB','CFR','CIF'].includes(r[0])?'Sea / inland waterway':'Any transport mode']).filter(r=>referenceMatches(r,query));
+  if(rows.length)return result(['Rule','Full name','Overview','Transport mode'],rows,entry.limit);
+ }
+ if(entry.id==='equipment'){
+  const q=normalized.replace(/\b(feet|foot)\b/g,'ft').replace(/\b(hc|hq)\b/g,'high cube').replace(/(\d+)\s*ft\b/g,'$1');
+  const rows=entry.rows.filter(r=>referenceMatches(r,q));
+  if(rows.length)return result(entry.headers,rows,entry.limit);
+ }
+ if(entry.id==='locode'){
+  const rows=[...entry.rows.filter(r=>/^[A-Z]{2} \+ [A-Z0-9]{3}$/.test(r[0])),['NL + RTM','Rotterdam, Netherlands']].map(r=>[r[0].replace(/[^A-Z0-9]/g,''),r[1]]);
+  const matches=rows.filter(r=>r[0].toLowerCase()===compact||referenceMatches(r,query));
+  if(matches.length)return result(['UN/LOCODE','Location'],matches,entry.limit);
+ }
+ if(!['equipment','locode','incoterms'].includes(entry.id)){
+  const rows=entry.rows.filter(r=>referenceMatches(r,query));
+  if(rows.length)return result(entry.headers,rows,entry.limit,{official:entry.id==='hazmat'||entry.id==='hs'||entry.id==='nmfc'});
+ }
+ return unavailable('No matching information is available in SCM OpenTools. Continue to the official source for a more complete or current lookup.');
+}
+function referenceLookupPanel(entry){
+ const cfg=referenceLookupConfig[entry.id];
+ return '<section class="panel"><div class="panel-head"><h2>Look up information</h2></div><form id="ref-lookup-form"><div class="form-grid">'+(cfg.choices?'<div class="field full"><label for="ref-mode">Search by</label><select id="ref-mode">'+cfg.choices.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('')+'</select></div>':'')+'<div class="field full"><label for="ref-query">'+esc(cfg.label)+'</label><input id="ref-query" type="search" required maxlength="160" placeholder="'+esc(cfg.placeholder)+'" autocomplete="off"></div></div><div class="form-actions"><button id="ref-submit" class="btn primary" type="submit">Search reference</button><button class="btn" id="ref-clear" type="reset">Clear</button></div><p class="form-foot">'+esc(cfg.hint)+'</p></form><div id="ref-results" aria-live="polite"><div class="placeholder">Enter a value above to see matching information.</div></div></section>';
+}
+function wireReferenceLookup(entry,external){
+ const form=document.getElementById('ref-lookup-form'), input=document.getElementById('ref-query'), mode=document.getElementById('ref-mode'), output=document.getElementById('ref-results'), submit=document.getElementById('ref-submit');
+ let generation=0;
+ const reset=()=>{generation++;submit.disabled=false;output.innerHTML='<div class="placeholder">Enter a value above to see matching information.</div>';};
+ form.addEventListener('reset',reset);
+ form.addEventListener('input',reset);
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();const query=input.value.trim();if(!query)return;
+  const run=++generation;submit.disabled=true;
+  output.innerHTML='<div class="placeholder">Searching reference information…</div>';
+  let result;
+  try{result=await lookupReference(entry,mode?.value||'',query);}catch{result={rows:[],official:true,note:'The lookup could not be completed. Continue to the official source.'};}
+  if(run!==generation)return;
+  const found=result.rows.length>0;
+  output.innerHTML='<div class="method"><h2>'+(found?'Matching results':'Official lookup required')+'</h2><p>'+esc(result.note)+'</p>'+(found?referenceTable(result.headers,result.rows):'')+'<div class="actions" style="margin-top:16px">'+external(entry.url,found&&!result.official?'Verify with '+entry.source:'Continue to '+entry.source,!found||result.official)+(result.openData?external('https://ourairports.com/data/','Open data source'):'')+'</div>'+(!found?'<p class="form-foot">Search again using the value entered above on the official site. This tool has not verified a result.</p>':'')+'</div>';
+  submit.disabled=false;
+ });
+}
 function references(id){
  const entry=referenceEntries.find(e=>e.id===id);
- const external=(url,label)=>'<a class="btn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+' ↗</a>';
+ const external=(url,label,primary=false)=>'<a class="btn'+(primary?' primary':'')+'" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+' ↗</a>';
  if(entry){
   const toolLinks=(entry.tools||[]).map(id=>tools.find(t=>t.id===id)).filter(Boolean).map(t=>'<a class="btn primary" href="#tool/'+esc(t.id)+'">'+esc(t.name)+' →</a>').join('');
-  main.innerHTML='<div class="crumb"><a href="#references">← All references</a><span>/</span><span>'+esc(entry.source)+'</span></div><div class="tool-heading"><div><h1>'+esc(entry.name)+'</h1><p>'+esc(entry.overview)+'</p></div></div><div class="workbench"><section class="panel"><div class="panel-head"><h2>Quick reference</h2></div><div class="table-scroll" tabindex="0" aria-label="Reference table"><table style="white-space:normal"><thead><tr>'+entry.headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+entry.rows.map(row=>'<tr>'+row.map(value=>'<td>'+esc(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p class="form-foot">Educational guide · reviewed January 2027</p></section><div><section class="panel"><div class="panel-head"><h2>Using this reference</h2></div><p>'+esc(entry.use)+'</p><div class="advice">'+esc(entry.limit)+'</div>'+(toolLinks?'<h3>Related calculators</h3><div class="actions">'+toolLinks+'</div>':'')+'</section><section class="panel method"><h2>Official sources & further reading</h2><p>Go to the provider for complete guidance, current records and verification.</p><div class="actions">'+external(entry.url,entry.source)+(entry.more||[]).map(([label,url])=>external(url,label)).join('')+'</div></section></div></div>';
+  main.innerHTML='<div class="crumb"><a href="#references">← All references</a><span>/</span><span>'+esc(entry.source)+'</span></div><div class="tool-heading"><div><h1>'+esc(entry.name)+'</h1><p>'+esc(entry.overview)+'</p></div></div><div class="workbench">'+referenceLookupPanel(entry)+'<div><section class="panel"><div class="panel-head"><h2>Using this reference</h2></div><p>'+esc(entry.use)+'</p><div class="advice">'+esc(entry.limit)+'</div>'+(toolLinks?'<h3>Related calculators</h3><div class="actions">'+toolLinks+'</div>':'')+'</section><section class="panel method"><h2>Official sources & further reading</h2><p>Go to the provider for complete guidance, current records and verification.</p><div class="actions">'+external(entry.url,entry.source)+(entry.more||[]).map(([label,url])=>external(url,label)).join('')+'</div></section></div></div>';
+  wireReferenceLookup(entry,external);
   return;
  }
- main.innerHTML='<div class="crumb"><a href="#home">← All tools</a></div><div class="tool-heading"><div><h1>References</h1><p>Read quick guides and practical examples here, then consult official sources when you need more detail or current records.</p></div></div><div class="catalog-head"><h2>Reference library</h2><label class="search">'+icon('search')+'<input id="reference-search" type="search" aria-label="Search references" placeholder="Search codes, sources or topics"></label></div><p id="reference-count" class="form-foot" aria-live="polite"></p><div class="tool-grid" id="reference-grid"></div><p class="form-foot">These are educational summaries and selected examples, not a live or complete official database. Official links open in a new tab; provider access conditions may apply.</p>';
+ main.innerHTML='<div class="crumb"><a href="#home">← All tools</a></div><div class="tool-heading"><div><h1>References</h1><p>Search reference information directly here. When a lookup is unavailable, continue to the official source.</p></div></div><div class="catalog-head"><h2>Reference library</h2><label class="search">'+icon('search')+'<input id="reference-search" type="search" aria-label="Search references" placeholder="Search codes, sources or topics"></label></div><p id="reference-count" class="form-foot" aria-live="polite"></p><div class="tool-grid" id="reference-grid"></div><p class="form-foot">Reference results use public open data or educational examples, not live official records. Official links open in a new tab; provider access conditions may apply.</p>';
  const grid=document.getElementById('reference-grid'), search=document.getElementById('reference-search'), count=document.getElementById('reference-count');
  function render(){
   const words=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
